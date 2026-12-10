@@ -1,0 +1,10 @@
+# Wi-Fi credentials
+CondLogger/secrets.h
+# Build output
+build/
+*.bin
+*.elf
+*.map
+# Logged data
+*.csv
+!CondLogger/partitions.csv
