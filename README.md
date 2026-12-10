@@ -12,7 +12,7 @@ The TCS3020 probe stays wired to the EX2000RS, which keeps its own display, cali
                        cal, relays, 4–20 mA)              transceiver      web server)         CSV download
 ```
 
-> **Power correction:** the EX2000RS is powered from **100–240 VAC** (manual §3.3, terminals L/N). It does not take 24 VDC. Your 24 VDC supply powers only the ESP32 side, through a buck converter. Have someone qualified do the mains wiring, and run the low-voltage RS-485 cable separately from the mains and relay wiring.
+> **Power:** the EX2000RS is powered from **100–240 VAC** (manual §3.3, terminals L/N). No part of this design needs 24 V. The ESP32 side runs from an ordinary 5 V USB supply (see §2). Have someone qualified do the mains wiring, and run the low-voltage RS-485 cable separately from the mains and relay wiring.
 
 ---
 
@@ -41,19 +41,11 @@ The spec table notes Modbus as "Conductivity and Concentration only". If you swi
 ## 2. Circuit
 
 ```
-                        24 VDC supply
-                            │
-                       F1 1 A fuse
-                            │
-                       D1 SS34 (reverse-polarity protection)
-                            │
-                   ┌────────┴────────┐
-                   │ U1 buck 24→5 V  │  (TSR 1-2450 or equivalent, ≥500 mA)
-                   └────────┬────────┘
-                            │ +5 V
+                 5 V USB charger, ≥ 1 A
+                            │ USB-C cable
                             ▼
  ┌──────────────────────── ESP32-S3-DevKitC-1 (N8R8) ─────────────────────┐
- │  5V ◀── +5 V                    GND ──┬──────────────────────────────┐ │
+ │  USB-C ◀── 5 V                  GND ──┬──────────────────────────────┐ │
  │  3V3 ──┬──────────────┐               │                              │ │
  │        │              │               │                              │ │
  │  GPIO17 (TX) ──────────────▶ DI       │                              │ │
@@ -84,14 +76,26 @@ The spec table notes Modbus as "Conductivity and Concentration only". If you swi
 * **G → transceiver GND** gives the bus a common reference. The EX2000RS port is galvanically isolated, so this does not form a mains ground loop.
 * **Use a 3.3 V transceiver.** A classic 5 V MAX485 module drives RO at 5 V into GPIO18, which is above the ESP32-S3's pin rating.
 
+### Power
+
+| Part | Power source |
+|---|---|
+| EX2000RS | 100–240 VAC on terminals 8 (N) and 10 (L) |
+| TCS3020 probe | None of its own. The EX2000RS drives it through terminals 11–19. |
+| ESP32-S3 DevKit | 5 V into its USB-C port. The board's regulator makes 3.3 V. |
+| RS-485 transceiver | 3.3 V from the DevKit's 3V3 pin |
+
+* **Use one power source at a time.** Use USB-C alone, or a regulated 5 V into the 5V pin alone, never both.
+* **Plugging into a laptop is fine.** USB from a PC can power the board while you watch the serial output. The EX2000RS's RS-485 port is isolated, so this doesn't create a ground loop with the mains-powered transmitter.
+* **A panel with only 24 VDC:** use a 24 V→5 V buck converter (≥ 1 A, e.g. Pololu D24V10F5) into the 5V pin, with a 1 A fuse and a reverse-polarity diode on the input.
+
 ### Bill of materials
 
 | Ref | Part | Notes |
 |---|---|---|
 | — | ESP32-S3-DevKitC-1-**N8R8** | 8 MB flash. The partition table gives about 4.9 MB of log space. |
 | U2 | MAX3485 / SP3485 / TI THVD1450 breakout | 3.3 V supply. DE and /RE are tied together. |
-| U1 | 24 V → 5 V buck converter, ≥ 0.5 A | e.g. Traco TSR 1-2450 or a Pololu D24V10F5 |
-| F1, D1 | 1 A fuse, SS34 Schottky diode | Input protection |
+| — | 5 V USB charger, ≥ 1 A, and a USB-C cable | Powers the ESP32. Wi-Fi transmit peaks reach about 350–500 mA, and a weak supply causes resets. |
 | D2 | SM712 TVS | RS-485 surge protection |
 | R1, R2 | 680 Ω | Bus bias. Leave out if the breakout already has bias resistors. |
 | R3 | 120 Ω | Only if the cable is longer than about 10 m |
